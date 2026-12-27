@@ -28,7 +28,7 @@ LABEL org.opencontainers.image.source="https://github.com/KyleLeduc/bulk-video-r
 RUN node -e "require('fs').writeFileSync('/tmp/apt-ca.pem', require('tls').rootCertificates.join('\\n'))" \
     && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::https::CaInfo=/tmp/apt-ca.pem update -o APT::Update::Error-Mode=any \
-    && apt-get -o Acquire::https::CaInfo=/tmp/apt-ca.pem install -y --no-install-recommends --only-upgrade libpcre2-8-0=10.42-1+deb12u1 \
+    && apt-get -o Acquire::https::CaInfo=/tmp/apt-ca.pem install -y --no-install-recommends --only-upgrade libpcre2-8-0=10.42-1+deb12u2 \
     && rm -rf /var/lib/apt/lists/* /tmp/apt-ca.pem
 
 RUN groupadd --gid 10001 bvr \
