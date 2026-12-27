@@ -12,7 +12,7 @@ COPY . .
 ARG VCS_REF
 RUN BVR_BUILD_REVISION="$VCS_REF" npm run build
 
-FROM node:22-bookworm-slim@sha256:d649c27dae7ba0137b3cef5dd75baa422c08dc3d9e3fc0c23dfb172dc3cc6436 AS runtime
+FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS runtime
 
 ARG VCS_REF
 ENV NODE_ENV=production \
@@ -22,14 +22,6 @@ ENV NODE_ENV=production \
 
 LABEL org.opencontainers.image.source="https://github.com/KyleLeduc/bulk-video-review" \
       org.opencontainers.image.revision="${VCS_REF}"
-
-# Apply the fixed Bookworm PCRE2 package until the pinned base includes it.
-# The slim image has no system CA bundle; bootstrap HTTPS from Node's bundled roots.
-RUN node -e "require('fs').writeFileSync('/tmp/apt-ca.pem', require('tls').rootCertificates.join('\\n'))" \
-    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
-    && apt-get -o Acquire::https::CaInfo=/tmp/apt-ca.pem update -o APT::Update::Error-Mode=any \
-    && apt-get -o Acquire::https::CaInfo=/tmp/apt-ca.pem install -y --no-install-recommends --only-upgrade libpcre2-8-0=10.42-1+deb12u2 \
-    && rm -rf /var/lib/apt/lists/* /tmp/apt-ca.pem
 
 RUN groupadd --gid 10001 bvr \
     && useradd --uid 10001 --gid bvr --home-dir /app --shell /usr/sbin/nologin bvr \
