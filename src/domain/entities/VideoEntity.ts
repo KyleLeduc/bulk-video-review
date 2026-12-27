@@ -5,4 +5,10 @@ export interface VideoEntity {
   duration: number
   thumbUrls: string[]
   tags: string[]
+  fileSizeBytes?: number
+  fileType?: string
+  /** Browser-reported file modification time in Unix milliseconds. */
+  fileLastModifiedAt?: number
+  videoWidth?: number
+  videoHeight?: number
 }

@@ -48,11 +48,12 @@ export class VideoAggregateRepository implements IVideoAggregateRepository {
   }
 
   async postVideo(video: VideoEntity): Promise<VideoAggregate> {
+    const videoEntity = await this.videoRepository.postVideo(video)
     const metadata = await this.metadataRepository.createMetadata({
       id: video.id,
       votes: 0,
+      firstIngestedAt: Date.now(),
     })
-    const videoEntity = await this.videoRepository.postVideo(video)
 
     return VideoAggregateMapper.fromEntities(videoEntity, metadata)
   }

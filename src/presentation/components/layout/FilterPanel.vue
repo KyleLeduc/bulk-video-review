@@ -173,6 +173,10 @@ const sortOptions: Array<{ label: string; value: VideoSortOption }> = [
   { label: 'Duration: shortest first', value: 'duration-asc' },
   { label: 'Duration: longest first', value: 'duration-desc' },
   { label: 'Title: A to Z', value: 'title-asc' },
+  { label: 'Date ingested: newest first', value: 'ingested-desc' },
+  { label: 'Date ingested: oldest first', value: 'ingested-asc' },
+  { label: 'File last modified: newest first', value: 'modified-desc' },
+  { label: 'File last modified: oldest first', value: 'modified-asc' },
 ]
 
 const columnOptions = [

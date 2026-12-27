@@ -60,7 +60,10 @@ describe('BrowserVideoFileParser', () => {
   })
 
   test('extracts metadata and cover thumbnail for valid playable video files', async () => {
-    const file = new File(['video-bytes'], 'sample.mp4', { type: 'video/mp4' })
+    const file = new File(['video-bytes'], 'sample.mp4', {
+      type: 'video/mp4',
+      lastModified: 1700000000000,
+    })
     const parser = new BrowserVideoFileParser()
 
     const generatedVideo = document.createElement('video')
@@ -69,6 +72,10 @@ describe('BrowserVideoFileParser', () => {
       value: 120,
     })
 
+    Object.defineProperties(generatedVideo, {
+      videoWidth: { value: 1920 },
+      videoHeight: { value: 1080 },
+    })
     let clockMs = 10
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => clockMs)
     loadVideoElementMock.mockImplementation(async () => {
@@ -105,6 +112,11 @@ describe('BrowserVideoFileParser', () => {
           title: 'sample.mp4',
           thumb: 'cover-thumb',
           duration: 120,
+          fileSizeBytes: file.size,
+          fileType: 'video/mp4',
+          fileLastModifiedAt: 1700000000000,
+          videoWidth: 1920,
+          videoHeight: 1080,
           thumbUrls: [],
           tags: [],
         }),

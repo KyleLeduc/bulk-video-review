@@ -486,3 +486,59 @@ describe('applyFilters', () => {
     expect(videos[1]).toBe(second)
   })
 })
+
+describe('date sorting', () => {
+  test.each([
+    [
+      'ingested-asc',
+      'firstIngestedAt',
+      ['old', 'same-a', 'same-b', 'missing', 'invalid'],
+    ],
+    [
+      'ingested-desc',
+      'firstIngestedAt',
+      ['same-a', 'same-b', 'old', 'missing', 'invalid'],
+    ],
+    [
+      'modified-asc',
+      'fileLastModifiedAt',
+      ['old', 'same-a', 'same-b', 'missing', 'invalid'],
+    ],
+    [
+      'modified-desc',
+      'fileLastModifiedAt',
+      ['same-a', 'same-b', 'old', 'missing', 'invalid'],
+    ],
+  ] as const)(
+    'sorts %s with unknown dates last and stable title/ID ties',
+    (sortBy, field, expected) => {
+      const videos = [
+        buildVideo({ id: 'invalid', title: 'Zulu', [field]: NaN }),
+        buildVideo({ id: 'missing', title: 'Alpha' }),
+        buildVideo({ id: 'same-b', title: 'Same', [field]: 2000 }),
+        buildVideo({ id: 'old', title: 'Old', [field]: 0 }),
+        buildVideo({ id: 'same-a', title: 'Same', [field]: 2000 }),
+      ]
+      expect(
+        ids(applyFilters({ videos, options: { pinnedMode: 'match' }, sortBy })),
+      ).toEqual(expected)
+    },
+  )
+
+  test('preserves the pinned leading group while sorting dates within each group', () => {
+    const videos = [
+      buildVideo({ id: 'unpinned-new', firstIngestedAt: 3000 }),
+      buildVideo({ id: 'pinned-unknown', pinned: true }),
+      buildVideo({ id: 'pinned-old', pinned: true, firstIngestedAt: 1000 }),
+      buildVideo({ id: 'unpinned-unknown' }),
+    ]
+    expect(
+      ids(applyFilters({ videos, options: {}, sortBy: 'ingested-desc' })),
+    ).toEqual([
+      'pinned-old',
+      'pinned-unknown',
+      'unpinned-new',
+      'unpinned-unknown',
+    ])
+  })
+})

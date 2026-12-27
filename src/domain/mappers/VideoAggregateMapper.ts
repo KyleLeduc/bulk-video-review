@@ -23,6 +23,11 @@ export class VideoAggregateMapper {
       duration: aggregate.duration,
       thumbUrls: aggregate.thumbUrls,
       tags: aggregate.tags,
+      fileSizeBytes: aggregate.fileSizeBytes,
+      fileType: aggregate.fileType,
+      fileLastModifiedAt: aggregate.fileLastModifiedAt,
+      videoWidth: aggregate.videoWidth,
+      videoHeight: aggregate.videoHeight,
     }
   }
 
@@ -30,6 +35,7 @@ export class VideoAggregateMapper {
     return {
       id: aggregate.id,
       votes: aggregate.votes,
+      firstIngestedAt: aggregate.firstIngestedAt,
     }
   }
 }

@@ -158,3 +158,17 @@ Buffering reduced the observed still batch time by 18.3% (2.29 seconds), with 95
 - [x] Require nine normal preview frames and preserve old usable frames until complete atomic replacement. Regression tests cover partial Blob/legacy sets and same-ID cached reimport.
 - [x] Verify repeated resume, cancellation/removal and stale attempt ownership with targeted tests. Native controlled lifecycle tests pause beyond the initial seek timeout, resume with an aborted attempt and persist all nine frames.
 - [ ] Owner verifies physical tab switching and visible-window focus loss on Windows Chrome/Edge, using representative local/NAS files. Controlled native lifecycle tests pass but do not reproduce the original OS/browser suspension mechanism.
+
+## BVR-005 — Ingestion metadata and date sorting
+
+**Status:** Feature implementation and automated verification on
+`feat/ingestion-file-metadata`, based on existing preprod `c491332`. Owner smoke
+and master integration remain separate gates. [Acceptance checklist](testing/file-metadata.md)
+and [implementation plan](plans/2026-12-27-ingestion-file-metadata.md).
+
+Capture first successful ingestion time separately from source file last-modified,
+plus file size/type and video dimensions. Preserve original ingestion time and
+votes on reimport; leave missing historical metadata unknown. Show fields in the
+existing card details and sort each date newest/oldest first, unknown values last
+within pinned groups. Preserve optional fields in full-library backups without a
+database migration. Embedded recording/download dates are outside this slice.

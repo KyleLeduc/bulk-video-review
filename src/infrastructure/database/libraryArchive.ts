@@ -32,10 +32,16 @@ const object = (value: unknown): Record<string, unknown> => {
     return fail()
   return value as Record<string, unknown>
 }
-const fields = (value: unknown, names: string[]) => {
+const fields = (
+  value: unknown,
+  names: string[],
+  optionalNames: string[] = [],
+) => {
   const record = object(value)
   if (
-    Object.keys(record).some((key) => !names.includes(key)) ||
+    Object.keys(record).some(
+      (key) => !names.includes(key) && !optionalNames.includes(key),
+    ) ||
     names.some((key) => !(key in record))
   )
     fail()
@@ -45,6 +51,8 @@ const string = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= MAX_MANIFEST_BYTES
 const number = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
+const timestamp = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(new Date(value).getTime())
 const list = (value: unknown): unknown[] => {
   if (!Array.isArray(value) || value.length > 100000) return fail()
   return value
@@ -129,7 +137,31 @@ export function validateLibrarySnapshot(
       if (seen.has(id)) fail('Duplicate backup key')
       seen.add(id)
       if (name === 'videoCacheDto') {
-        fields(row, ['id', 'title', 'duration', 'tags', 'thumb', 'thumbUrls'])
+        fields(
+          row,
+          ['id', 'title', 'duration', 'tags', 'thumb', 'thumbUrls'],
+          [
+            'fileSizeBytes',
+            'fileType',
+            'fileLastModifiedAt',
+            'videoWidth',
+            'videoHeight',
+          ],
+        )
+        if (
+          (row.fileSizeBytes !== undefined &&
+            (!Number.isSafeInteger(row.fileSizeBytes) ||
+              Number(row.fileSizeBytes) < 0)) ||
+          (row.fileType !== undefined && !string(row.fileType)) ||
+          (row.fileLastModifiedAt !== undefined &&
+            !timestamp(row.fileLastModifiedAt)) ||
+          !['videoWidth', 'videoHeight'].every(
+            (key) =>
+              row[key] === undefined ||
+              (Number.isSafeInteger(row[key]) && Number(row[key]) > 0),
+          )
+        )
+          fail()
         if (
           !string(row.title) ||
           !number(row.duration) ||
@@ -139,8 +171,12 @@ export function validateLibrarySnapshot(
         )
           fail()
       } else if (name === 'VideoMetadata') {
-        fields(row, ['id', 'votes'])
-        if (!Number.isSafeInteger(row.votes)) fail()
+        fields(row, ['id', 'votes'], ['firstIngestedAt'])
+        if (
+          !Number.isSafeInteger(row.votes) ||
+          (row.firstIngestedAt !== undefined && !timestamp(row.firstIngestedAt))
+        )
+          fail()
       } else if (name === 'VideoIngestionFailures') {
         fields(row, ['id', 'failureCount', 'lastFailureAt'])
         if (

@@ -57,6 +57,15 @@ export class BrowserVideoFileParser implements IVideoFileParser {
         duration,
         thumbUrls: [],
         tags: [],
+        fileSizeBytes: video.size,
+        fileType: video.type || undefined,
+        fileLastModifiedAt: Number.isFinite(video.lastModified)
+          ? video.lastModified
+          : undefined,
+        videoWidth:
+          videoElement.videoWidth > 0 ? videoElement.videoWidth : undefined,
+        videoHeight:
+          videoElement.videoHeight > 0 ? videoElement.videoHeight : undefined,
       }
 
       return {

@@ -296,3 +296,45 @@ it('rejects archives above two GiB before reading their payload', async () => {
   )
   expect(read).not.toHaveBeenCalled()
 })
+
+it('round-trips optional file metadata and ingestion dates while accepting legacy records', async () => {
+  const data = snapshot()
+  Object.assign(data.library.videoCacheDto[0] as object, {
+    fileSizeBytes: 2048,
+    fileType: 'video/mp4',
+    fileLastModifiedAt: 0,
+    videoWidth: 1920,
+    videoHeight: 1080,
+  })
+  Object.assign(data.library.VideoMetadata[0] as object, {
+    firstIngestedAt: 1700000000000,
+  })
+  const restored = await decodeLibraryArchive(await encodeLibraryArchive(data))
+  expect(restored.library.videoCacheDto).toEqual(data.library.videoCacheDto)
+  expect(restored.library.VideoMetadata).toEqual(data.library.VideoMetadata)
+  expect(() => validateLibrarySnapshot(snapshot())).not.toThrow()
+})
+
+it.each([
+  ['fileSizeBytes', -1],
+  ['fileSizeBytes', 1.5],
+  ['fileType', 42],
+  ['fileLastModifiedAt', 'yesterday'],
+  ['fileLastModifiedAt', 9e15],
+  ['videoWidth', 0],
+  ['videoHeight', Infinity],
+  ['unexpectedField', 1],
+])('rejects invalid optional video field %s = %s', (key, value) => {
+  const data = snapshot()
+  Object.assign(data.library.videoCacheDto[0] as object, { [key]: value })
+  expect(() => validateLibrarySnapshot(data)).toThrow()
+})
+
+it.each([null, 'today', Infinity, 9e15])(
+  'rejects invalid ingestion date %s',
+  (firstIngestedAt) => {
+    const data = snapshot()
+    Object.assign(data.library.VideoMetadata[0] as object, { firstIngestedAt })
+    expect(() => validateLibrarySnapshot(data)).toThrow()
+  },
+)

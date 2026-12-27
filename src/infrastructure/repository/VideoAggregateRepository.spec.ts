@@ -44,6 +44,7 @@ function createRepository() {
     metadata,
     videos,
     metadataRepository,
+    videoRepository,
     repository: new VideoAggregateRepository(
       metadataRepository,
       videoRepository,
@@ -141,5 +142,65 @@ describe('VideoAggregateRepository', () => {
     expect(videoRepository.postVideo).toHaveBeenCalledWith(
       buildVideoEntity({ thumbUrls: [] }),
     )
+  })
+})
+
+describe('ingestion provenance', () => {
+  test('timestamps the first successful save and preserves it through re-import and votes', async () => {
+    const f = createRepository()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1700000000000)
+    try {
+      const first = await f.repository.postVideo(buildVideoEntity())
+      expect(first.firstIngestedAt).toBe(1700000000000)
+      now.mockReturnValue(1800000000000)
+      await f.repository.updateVotes(first.id, 4)
+      expect(await f.repository.postVideo(buildVideoEntity())).toMatchObject({
+        firstIngestedAt: 1700000000000,
+        votes: 4,
+      })
+      expect(await f.repository.getVideo(first.id)).toMatchObject({
+        firstIngestedAt: 1700000000000,
+        votes: 4,
+      })
+    } finally {
+      now.mockRestore()
+    }
+  })
+
+  test('does not create an ingestion date when saving video content fails', async () => {
+    const f = createRepository()
+    f.videoRepository.postVideo = vi
+      .fn()
+      .mockRejectedValue(new Error('disk full'))
+    await expect(f.repository.postVideo(buildVideoEntity())).rejects.toThrow(
+      'disk full',
+    )
+    expect(f.metadataRepository.createMetadata).not.toHaveBeenCalled()
+  })
+
+  test('legacy metadata retains its unknown ingestion date when content is reconstructed', async () => {
+    const f = createRepository()
+    f.metadata.set('id-1', { id: 'id-1', votes: 8 })
+    const result = await f.repository.postVideo(buildVideoEntity())
+    expect(result.firstIngestedAt).toBeUndefined()
+    expect(result.votes).toBe(8)
+  })
+
+  test('content updates retain file facts and the saved ingestion date', async () => {
+    const f = createRepository()
+    const facts = {
+      fileSizeBytes: 2048,
+      fileType: 'video/mp4',
+      fileLastModifiedAt: 0,
+      videoWidth: 1920,
+      videoHeight: 1080,
+    }
+    const first = await f.repository.postVideo(buildVideoEntity(facts))
+    await f.repository.updateVideo({ ...first, thumb: 'new-cover' })
+    expect(await f.repository.getVideo(first.id)).toMatchObject({
+      ...facts,
+      firstIngestedAt: first.firstIngestedAt,
+      thumb: 'new-cover',
+    })
   })
 })

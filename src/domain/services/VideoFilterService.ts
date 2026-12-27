@@ -75,6 +75,18 @@ const byTitleThenId = (a: ParsedVideo, b: ParsedVideo): number =>
   a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) ||
   a.id.localeCompare(b.id)
 
+const compareDates = (
+  a: number | undefined,
+  b: number | undefined,
+  descending: boolean,
+): number => {
+  const aKnown = typeof a === 'number' && Number.isFinite(a)
+  const bKnown = typeof b === 'number' && Number.isFinite(b)
+  if (!aKnown) return bKnown ? 1 : 0
+  if (!bKnown) return -1
+  return descending ? b - a : a - b
+}
+
 const sortVideos = (
   videos: ParsedVideo[],
   sortBy: VideoSortOption,
@@ -94,6 +106,22 @@ const sortVideos = (
         break
       case 'duration-desc':
         result = b.duration - a.duration
+        break
+      case 'ingested-asc':
+      case 'ingested-desc':
+        result = compareDates(
+          a.firstIngestedAt,
+          b.firstIngestedAt,
+          sortBy === 'ingested-desc',
+        )
+        break
+      case 'modified-asc':
+      case 'modified-desc':
+        result = compareDates(
+          a.fileLastModifiedAt,
+          b.fileLastModifiedAt,
+          sortBy === 'modified-desc',
+        )
         break
       case 'title-asc':
         return byTitleThenId(a, b)

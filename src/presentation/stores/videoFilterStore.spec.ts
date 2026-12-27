@@ -683,3 +683,27 @@ describe('useVideoFilterStore', () => {
     wrapper.unmount()
   })
 })
+
+describe('date sort propagation', () => {
+  test.each(['ingested-desc', 'modified-desc'] as const)(
+    'applies %s to the gallery',
+    (sortBy) => {
+      const { filterStore, videoStore } = mountStores()
+      videoStore.addVideos([
+        buildParsedVideo({
+          id: 'old',
+          firstIngestedAt: 0,
+          fileLastModifiedAt: 0,
+        }),
+        buildParsedVideo({ id: 'unknown' }),
+        buildParsedVideo({
+          id: 'new',
+          firstIngestedAt: 2000,
+          fileLastModifiedAt: 2000,
+        }),
+      ])
+      filterStore.setSortBy(sortBy)
+      expect(ids(filterStore.filteredVideos)).toEqual(['new', 'old', 'unknown'])
+    },
+  )
+})

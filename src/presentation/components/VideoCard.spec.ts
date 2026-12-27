@@ -274,3 +274,57 @@ describe('VideoCard', () => {
     }
   })
 })
+
+describe('video file details', () => {
+  test('shows ingestion date, file modified date, size, type and dimensions', () => {
+    const { global } = createPresentationTestContext()
+    const wrapper = mount(VideoCard, {
+      props: {
+        video: buildParsedVideo({
+          firstIngestedAt: 1700000000000,
+          fileLastModifiedAt: 0,
+          fileSizeBytes: 1572864,
+          fileType: 'video/mp4',
+          videoWidth: 1920,
+          videoHeight: 1080,
+        }),
+      },
+      global,
+      shallow: true,
+    })
+    const rows = Object.fromEntries(
+      wrapper
+        .findAll('.info-row')
+        .map((row) => [row.get('dt').text(), row.get('dd').text()]),
+    )
+    expect(rows['date ingested']).toBe(new Date(1700000000000).toLocaleString())
+    expect(rows['file last modified']).toBe(new Date(0).toLocaleString())
+    expect(rows['file size']).toBe('1.5 MiB')
+    expect(rows['file type']).toBe('video/mp4')
+    expect(rows['dimensions']).toBe('1920 × 1080')
+    wrapper.unmount()
+  })
+
+  test('shows unknown metadata for old records without inventing dates', () => {
+    const { global } = createPresentationTestContext()
+    const wrapper = mount(VideoCard, {
+      props: { video: buildParsedVideo() },
+      global,
+      shallow: true,
+    })
+    const rows = Object.fromEntries(
+      wrapper
+        .findAll('.info-row')
+        .map((row) => [row.get('dt').text(), row.get('dd').text()]),
+    )
+    for (const key of [
+      'date ingested',
+      'file last modified',
+      'file size',
+      'file type',
+      'dimensions',
+    ])
+      expect(rows[key]).toBe('Unknown')
+    wrapper.unmount()
+  })
+})

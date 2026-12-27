@@ -8,6 +8,10 @@ export type VideoSortOption =
   | 'duration-asc'
   | 'duration-desc'
   | 'title-asc'
+  | 'ingested-desc'
+  | 'ingested-asc'
+  | 'modified-desc'
+  | 'modified-asc'
 
 export interface VideoFilterOptions {
   minDurationSeconds?: number

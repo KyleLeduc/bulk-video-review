@@ -346,12 +346,16 @@ describe('FilterPanel', () => {
       'duration-asc',
       'duration-desc',
       'title-asc',
+      'ingested-desc',
+      'ingested-asc',
+      'modified-desc',
+      'modified-asc',
     ])
 
-    await sort.setValue('duration-desc')
+    await sort.setValue('modified-desc')
     await columns.setValue('2')
 
-    expect(filterStore.sortBy).toBe('duration-desc')
+    expect(filterStore.sortBy).toBe('modified-desc')
     expect(appStateStore.columnCount).toBe(2)
 
     const selectIds = wrapper

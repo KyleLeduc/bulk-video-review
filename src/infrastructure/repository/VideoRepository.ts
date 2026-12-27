@@ -33,10 +33,13 @@ class VideoRepository implements IVideoRepository {
     const store = await this.db.getStore(storeNames.video, 'readwrite')
 
     return new Promise((resolve, reject) => {
-      const request = store.put(data)
-
-      request.onsuccess = () => resolve(data)
-      request.onerror = () => reject(request.error!)
+      const transaction = store.transaction
+      transaction.oncomplete = () => resolve(data)
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Video persistence aborted'))
+      // Request errors abort by default; onabort has the final transaction error.
+      transaction.onerror = () => {}
+      store.put(data)
     })
   }
 

@@ -507,6 +507,23 @@ const videoMetaEntries = computed(() => {
     value: formatDurationWithSeconds(props.video.duration),
   })
 
+  values.push(
+    { key: 'date ingested', value: formatDate(props.video.firstIngestedAt) },
+    {
+      key: 'file last modified',
+      value: formatDate(props.video.fileLastModifiedAt),
+    },
+    { key: 'file size', value: formatFileSize(props.video.fileSizeBytes) },
+    { key: 'file type', value: props.video.fileType || 'Unknown' },
+    {
+      key: 'dimensions',
+      value:
+        props.video.videoWidth && props.video.videoHeight
+          ? `${props.video.videoWidth} × ${props.video.videoHeight}`
+          : 'Unknown',
+    },
+  )
+
   values.push({
     key: 'motion clips',
     value: String(props.video.motionClips.length),
@@ -548,6 +565,24 @@ const videoMetaEntries = computed(() => {
 
   return values
 })
+
+function formatDate(timestamp?: number): string {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp))
+    return 'Unknown'
+  const date = new Date(timestamp)
+  return Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Unknown'
+}
+
+function formatFileSize(bytes?: number): string {
+  if (bytes === undefined || !Number.isSafeInteger(bytes) || bytes < 0)
+    return 'Unknown'
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
+  const unit =
+    bytes === 0
+      ? 0
+      : Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+  return `${Number((bytes / 1024 ** unit).toFixed(2)).toLocaleString()} ${units[unit]}`
+}
 
 function formatDurationWithSeconds(duration: number): string {
   if (!Number.isFinite(duration) || duration < 0) {
