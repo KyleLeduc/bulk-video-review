@@ -51,3 +51,28 @@ Files: cypress/e2e/fileMetadata.cy.ts and docs/testing/file-metadata.md.
 4. Commit/push the feature; require successful trusted push CI for its exact SHA and scanned immutable image. Validate existing platform and installed controller compatibility.
 5. Dispatch platform deploy.yml for bulk-video-review with exact SHA. Verify release status, running image/revision, rollback target, HTTPS/readiness, platform smoke and deployed browser checks.
 6. Reconcile Notion progress without changing prior acceptance results; hand off exact URL/build with concise owner test steps. Preserve branch/worktree for acceptance.
+
+## Owner smoke follow-up: cached file facts
+
+Owner confirmed both Unknown dates occur on previously imported videos. The cache
+route skips parsing and the store merges only preview products into existing cards.
+Historical ingestion dates cannot be recovered. Backfill only missing size, MIME
+type and modification time from the selected File; retain known values, votes,
+pins, previews and unknown historical ingestion dates/dimensions.
+
+1. Add failing regressions in LinearVideoIngestionUseCase.spec.ts for missing facts,
+   known/zero-value preservation, unavailable source facts and nonfatal save failure.
+   Add videosStore.spec.ts coverage for visible existing cards in both preview modes.
+2. Use existing aggregateRepository.updateVideo in the cached classification path,
+   before preview hydration. The scheduler serializes ingestion against thumbnail
+   work; motion products use separate storage. No new repository API or migration.
+   Log failed backfill and keep the cached record usable. Cross-tab content-write
+   serialization is outside this bounded change.
+3. Merge only absent file facts into existing store cards; preserve all review and
+   preview state. Run targeted use-case/store tests, then lint/types/unit/build.
+4. Update cypress/e2e/fileMetadata.cy.ts to recover legacy file facts on reselection,
+   verify reload persistence and modification sorting, and retain unknown original
+   ingestion dates. Update docs/testing/file-metadata.md with this distinction.
+5. Independently review the diff against a2c8c98, commit/push, require successful
+   exact-SHA trusted CI, deploy existing preprod and repeat HTTPS/browser smoke.
+   Preserve the failed owner attempt and create a fresh retest handoff.

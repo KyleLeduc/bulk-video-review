@@ -12,8 +12,11 @@ Ties retain the existing title/ID ordering.
 
 The ingestion date is stamped after the video transaction commits. Reimporting
 an existing video retains its original date and votes. Existing records remain
-unknown for fields that were never stored; no historical ingestion date is
-invented. Size, type, dimensions and modification date describe the parsed
+unknown for ingestion dates that were never stored; no historical ingestion date
+is invented. Reselecting an older cached file fills in missing size, MIME type and
+file modification date directly from the selected file, without decoding it again.
+Known file facts are retained. Dimensions remain unknown until a file is parsed.
+Size, type, dimensions and modification date describe the parsed
 source and survive preview updates, reload/reselection and full-library backup.
 
 ## Owner smoke on existing preprod
@@ -33,7 +36,9 @@ step; owner acceptance is Not run until that observation is recorded.
 2. Select all four date sort options. Check ordering with both ordinary and
    pinned cards. Existing records with unknown dates remain last in each group.
 3. Reload, reselect the same sources and confirm ingestion dates and votes are
-   unchanged. Check an older cached record still shows Unknown where appropriate.
+   unchanged. For an older cached record, reselect its original file: modification
+   date, size and type should appear, while its unrecorded original ingestion date
+   remains Unknown. Reload and reselect again to confirm these facts were saved.
 4. Confirm ordinary playback, voting and preview completion still work with your
    representative local/NAS files in Chrome or Edge.
 

@@ -102,7 +102,7 @@ function expectDetail(title: string, label: string, value: string) {
 }
 
 describe('file metadata and date sorting', () => {
-  it('captures real file metadata, sorts both dates, preserves reimports and keeps legacy dates unknown', () => {
+  it('captures dates, backfills cached file facts and preserves unknown historical ingestion dates', () => {
     const startedAt = Date.now()
     let original: MetadataRows
     cy.viewport(1440, 1000)
@@ -198,23 +198,26 @@ describe('file metadata and date sorting', () => {
     )
     cy.get(metadataPicker).selectFile(metadataSources, { force: true })
     cy.get('.card').should('have.length', 2)
-    for (const field of [
-      'date ingested',
-      'file last modified',
-      'file size',
-      'file type',
-      'dimensions',
-    ])
+    for (const field of ['date ingested', 'dimensions'])
       expectDetail('short-blue.mp4', field, 'Unknown')
-    for (const sort of [
-      'ingested-asc',
-      'ingested-desc',
-      'modified-asc',
-      'modified-desc',
-    ])
+    expectDetail('short-blue.mp4', 'file type', 'video/mp4')
+    expectDetail(
+      'short-blue.mp4',
+      'file last modified',
+      new Date(modifiedBlue).toLocaleString(),
+    )
+    for (const sort of ['ingested-asc', 'ingested-desc'])
       expectMetadataOrder(sort, 'long-red.mp4', 'short-blue.mp4')
+    expectMetadataOrder('modified-asc', 'short-blue.mp4', 'long-red.mp4')
+    expectMetadataOrder('modified-desc', 'long-red.mp4', 'short-blue.mp4')
     cy.window().then(async (win) => {
       const legacy = await metadataRecords(win)
+      const blue = legacy.videos.find(
+        (video) => video.title === 'short-blue.mp4',
+      )!
+      expect(blue.fileLastModifiedAt).to.equal(modifiedBlue)
+      expect(blue.fileType).to.equal('video/mp4')
+      expect(blue.fileSizeBytes).to.be.greaterThan(0)
       expect(
         legacy.metadata.find(
           (item) =>
@@ -224,5 +227,14 @@ describe('file metadata and date sorting', () => {
         ),
       ).not.to.have.property('firstIngestedAt')
     })
+    cy.visit('/', { onBeforeLoad: prepareMetadata })
+    cy.get(metadataPicker).selectFile(metadataSources, { force: true })
+    cy.get('.card').should('have.length', 2)
+    expectDetail('short-blue.mp4', 'date ingested', 'Unknown')
+    expectDetail(
+      'short-blue.mp4',
+      'file last modified',
+      new Date(modifiedBlue).toLocaleString(),
+    )
   })
 })

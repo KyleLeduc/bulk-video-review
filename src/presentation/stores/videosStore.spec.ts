@@ -3,6 +3,7 @@ import { defineComponent } from 'vue'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { ParsedVideo } from '@domain/entities'
 import { useVideoStore } from '@presentation/stores'
+import { UPDATE_PREVIEWS_USE_CASE_KEY } from '@presentation/di/injectionKeys'
 import {
   buildParsedVideo,
   createMockFileList,
@@ -74,6 +75,59 @@ describe('useVideoStore', () => {
 
     expect(store.allVideos.map(({ id }) => id)).toEqual(['first', 'third'])
   })
+
+  test.each([false, true])(
+    'fills missing file facts on existing cards while preserving review state (motion=%s)',
+    (motion) => {
+      const { global } = createPresentationTestContext()
+      if (motion)
+        global.provide[UPDATE_PREVIEWS_USE_CASE_KEY as symbol] = {
+          execute: vi.fn(),
+        }
+      const wrapper = mount(StoreHarness, { global })
+      const store = (wrapper.vm as any).store as ReturnType<
+        typeof useVideoStore
+      >
+      const original = buildParsedVideo({
+        id: 'cached',
+        votes: 7,
+        pinned: true,
+        thumbUrls: Array.from({ length: 9 }, (_, i) => `preview-${i}`),
+      })
+      store.addVideos([original])
+      store.addVideos([
+        buildParsedVideo({
+          id: 'cached',
+          votes: 0,
+          pinned: false,
+          fileSizeBytes: 0,
+          fileType: 'video/mp4',
+          fileLastModifiedAt: 0,
+        }),
+      ])
+      expect(store.allVideos[0]).toMatchObject({
+        ...original,
+        fileSizeBytes: 0,
+        fileType: 'video/mp4',
+        fileLastModifiedAt: 0,
+      })
+      expect(store.allVideos[0]?.firstIngestedAt).toBeUndefined()
+      store.addVideos([
+        buildParsedVideo({
+          id: 'cached',
+          fileSizeBytes: 99,
+          fileType: 'video/webm',
+          fileLastModifiedAt: 99,
+        }),
+      ])
+      expect(store.allVideos[0]).toMatchObject({
+        ...original,
+        fileSizeBytes: 0,
+        fileType: 'video/mp4',
+        fileLastModifiedAt: 0,
+      })
+    },
+  )
 
   test('protects cached collection snapshots while store actions keep video entries reactive', async () => {
     const { global } = createPresentationTestContext({

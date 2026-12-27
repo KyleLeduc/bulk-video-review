@@ -1760,8 +1760,15 @@ export const useVideoStore = defineStore('videos', () => {
     if (isDiagnosticsBusy.value) return
     for (const video of videos) unavailableSources.delete(video.id)
     videos.forEach((video) => {
-      const existing = toRaw(videoMap.get(video.id))
+      let existing = toRaw(videoMap.get(video.id))
       if (existing) {
+        existing = {
+          ...existing,
+          fileSizeBytes: existing.fileSizeBytes ?? video.fileSizeBytes,
+          fileType: existing.fileType ?? video.fileType,
+          fileLastModifiedAt:
+            existing.fileLastModifiedAt ?? video.fileLastModifiedAt,
+        }
         if (updatePreviewsUseCase) {
           let hydrated = existing
           if (
@@ -1793,6 +1800,8 @@ export const useVideoStore = defineStore('videos', () => {
             previewFrames: video.previewFrames,
             thumbUrls: video.thumbUrls,
           })
+        } else {
+          videoMap.set(video.id, existing)
         }
         return
       }

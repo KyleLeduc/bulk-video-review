@@ -1,4 +1,4 @@
-import type { ParsedVideo } from '@domain/entities'
+import type { ParsedVideo, VideoAggregate } from '@domain/entities'
 import type { IVideoPreviewCacheRepository } from '@domain/repositories/IVideoPreviewCacheRepository'
 import {
   hasCompleteMotionClips,
@@ -500,7 +500,12 @@ export class LinearVideoIngestionUseCase implements VideoIngestionUseCase {
         onTiming,
       )
       if (existing) {
-        const parsedVideo = this.mapToParsed(existing)
+        const updated = await this.backfillFileMetadata(
+          existing,
+          item.file,
+          onTiming,
+        )
+        const parsedVideo = this.mapToParsed(updated)
         try {
           if (this.previewRepository) {
             const previews = this.previewRepository
@@ -561,6 +566,44 @@ export class LinearVideoIngestionUseCase implements VideoIngestionUseCase {
         error,
       })
       return { status: 'failed' }
+    }
+  }
+
+  private async backfillFileMetadata(
+    existing: VideoAggregate,
+    file: File,
+    onTiming?: VideoProcessingTimingObserver,
+  ): Promise<VideoAggregate> {
+    const updated = {
+      ...existing,
+      fileSizeBytes: existing.fileSizeBytes ?? file.size,
+      fileType: existing.fileType ?? (file.type || undefined),
+      fileLastModifiedAt:
+        existing.fileLastModifiedAt ??
+        (Number.isFinite(file.lastModified) ? file.lastModified : undefined),
+    }
+    if (
+      updated.fileSizeBytes === existing.fileSizeBytes &&
+      updated.fileType === existing.fileType &&
+      updated.fileLastModifiedAt === existing.fileLastModifiedAt
+    )
+      return existing
+
+    try {
+      const saved = await measureVideoProcessing(
+        'persistence',
+        () => this.aggregateRepository.updateVideo(updated),
+        onTiming,
+      )
+      if (!saved)
+        throw new Error('Cached video unavailable during metadata backfill')
+      return saved
+    } catch (error) {
+      this.logger.warn('[linear-ingestion] file-metadata:backfill:failed', {
+        id: existing.id,
+        error,
+      })
+      return existing
     }
   }
 

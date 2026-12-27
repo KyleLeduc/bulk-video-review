@@ -358,6 +358,121 @@ describe('LinearVideoIngestionUseCase', () => {
     )
   })
 
+  test.each([undefined, 42])(
+    'backfills missing cached file facts without changing ingestion date %s',
+    async (firstIngestedAt) => {
+      const file = new File(['video-bytes'], 'cached.mp4', {
+        type: 'video/mp4',
+        lastModified: 1234,
+      })
+      const existing = buildVideoAggregate({
+        id: 'id-default',
+        votes: 8,
+        firstIngestedAt,
+        thumbUrls: ['existing-preview'],
+        tags: ['keep'],
+      })
+      const deps = makeDeps()
+      vi.mocked(deps.aggregateRepository.getVideo).mockResolvedValue(existing)
+      const useCase = new LinearVideoIngestionUseCase(
+        deps.metadataExtractor,
+        deps.aggregateRepository,
+        deps.sessionRegistry,
+        deps.logger,
+        buildFailureTracker(),
+      )
+      const videos = collectVideos(await collect(useCase.execute([{ file }])))
+      const expected = {
+        ...existing,
+        fileSizeBytes: file.size,
+        fileType: file.type,
+        fileLastModifiedAt: 1234,
+      }
+      expect(
+        deps.aggregateRepository.updateVideo,
+      ).toHaveBeenCalledExactlyOnceWith(expected)
+      expect(videos[0]).toMatchObject(expected)
+      expect(videos[0]?.videoWidth).toBeUndefined()
+      expect(deps.metadataExtractor.extract).not.toHaveBeenCalled()
+      expect(deps.aggregateRepository.postVideo).not.toHaveBeenCalled()
+    },
+  )
+
+  test('keeps known cached file facts including zero values without another write', async () => {
+    const file = new File(['new-copy'], 'cached.mp4', {
+      type: 'video/mp4',
+      lastModified: 999,
+    })
+    const existing = buildVideoAggregate({
+      id: 'id-default',
+      fileSizeBytes: 0,
+      fileType: 'video/webm',
+      fileLastModifiedAt: 0,
+    })
+    const deps = makeDeps()
+    vi.mocked(deps.aggregateRepository.getVideo).mockResolvedValue(existing)
+    const useCase = new LinearVideoIngestionUseCase(
+      deps.metadataExtractor,
+      deps.aggregateRepository,
+      deps.sessionRegistry,
+      deps.logger,
+      buildFailureTracker(),
+    )
+    const videos = collectVideos(await collect(useCase.execute([{ file }])))
+    expect(videos[0]).toMatchObject(existing)
+    expect(deps.aggregateRepository.updateVideo).not.toHaveBeenCalled()
+  })
+
+  test('does not save unavailable file type or modification time', async () => {
+    const file = new File(['video'], 'cached.mp4')
+    Object.defineProperty(file, 'lastModified', { value: Number.NaN })
+    const existing = buildVideoAggregate({
+      id: 'id-default',
+      fileSizeBytes: file.size,
+    })
+    const deps = makeDeps()
+    vi.mocked(deps.aggregateRepository.getVideo).mockResolvedValue(existing)
+    const useCase = new LinearVideoIngestionUseCase(
+      deps.metadataExtractor,
+      deps.aggregateRepository,
+      deps.sessionRegistry,
+      deps.logger,
+      buildFailureTracker(),
+    )
+    const videos = collectVideos(await collect(useCase.execute([{ file }])))
+    expect(videos[0]?.fileLastModifiedAt).toBeUndefined()
+    expect(videos[0]?.fileType).toBeUndefined()
+    expect(deps.aggregateRepository.updateVideo).not.toHaveBeenCalled()
+  })
+
+  test('keeps a cached video usable and logs a failed file-fact backfill', async () => {
+    const file = new File(['video'], 'cached.mp4', { type: 'video/mp4' })
+    const existing = buildVideoAggregate({ id: 'id-default', votes: 9 })
+    const failure = new Error('Storage full')
+    const deps = makeDeps()
+    vi.mocked(deps.aggregateRepository.getVideo).mockResolvedValue(existing)
+    vi.mocked(deps.aggregateRepository.updateVideo).mockRejectedValue(failure)
+    const useCase = new LinearVideoIngestionUseCase(
+      deps.metadataExtractor,
+      deps.aggregateRepository,
+      deps.sessionRegistry,
+      deps.logger,
+      buildFailureTracker(),
+    )
+    const videos = collectVideos(await collect(useCase.execute([{ file }])))
+    expect(videos).toHaveLength(1)
+    expect(videos[0]).toMatchObject(existing)
+    expect(videos[0]?.fileLastModifiedAt).toBeUndefined()
+    expect(deps.sessionRegistry.registerFile).toHaveBeenCalledWith(
+      existing.id,
+      file,
+    )
+    expect(deps.logger.warn).toHaveBeenCalledWith(
+      '[linear-ingestion] file-metadata:backfill:failed',
+      expect.objectContaining({ id: existing.id, error: failure }),
+    )
+  })
+
   test('extracts, persists, and yields new videos with mapped metadata fields', async () => {
     const file = new File(['video-bytes'], 'new.mp4', { type: 'video/mp4' })
     const items: VideoImportItem[] = [{ file }]
